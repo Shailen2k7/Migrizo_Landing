@@ -1,16 +1,11 @@
-FIX FOR THE FAILED NETLIFY BUILD
+GTV LANDING PAGE: FILES FOR GITHUB
 
-Netlify error: Cannot find module '@/lib/gtv-scoring'
-The website code needs the file lib/gtv-scoring.ts, and GitHub doesn't have it
-(or doesn't know where "@/lib" points). Upload these 2 files:
+Upload to the GTV landing page repo ONLY (the one connected to gtv.migrizo.com on Netlify).
 
-1. lib/gtv-scoring.ts
-   On GitHub, from the repository MAIN page (top level, next to package.json):
-   Add file > Upload files > drag the whole "lib" folder from here > Commit.
-   It must end up at  lib/gtv-scoring.ts  (not inside the app folder).
+1. Open that repo's MAIN page on github.com (where package.json is).
+2. Add file > Upload files.
+3. Drag in everything from this folder: the "app" folder, the "lib" folder,
+   tsconfig.json and next.config.mjs.
+4. Commit changes. Netlify rebuilds in 1 to 3 minutes.
 
-2. tsconfig.json
-   Also on the repository MAIN page: Add file > Upload files > drag tsconfig.json > Commit.
-   This replaces the existing one. It tells the build that "@/lib" means the lib folder.
-
-Netlify rebuilds on its own after the commit.
+They replace the old copies at the same paths. No keys or passwords are in these files.

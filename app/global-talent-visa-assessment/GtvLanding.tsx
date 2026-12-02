@@ -61,7 +61,7 @@ const PHOTOS = {
 
 import Image from "next/image";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Atom, BookOpen, Briefcase, BriefcaseBusiness, Building2, CalendarCheck, CalendarClock, Check, ChevronLeft, ChevronRight, CircleAlert, Clapperboard, Clock, Cog, Compass, Cpu, FileCheck, FileText, Globe, GraduationCap, Handshake, HeartPulse, House, Landmark, ListChecks, Lock, Mail, Menu, MessageSquareWarning, Microscope, Mic, Minus, Palette, PenLine, Plane, Presentation, RotateCcw, Route, SearchX, ShieldCheck, Shirt, Target, Timer, UserCheck, Users, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Atom, BookOpen, Briefcase, BriefcaseBusiness, Building2, CalendarClock, Check, ChevronLeft, ChevronRight, CircleAlert, Clapperboard, Clock, Cog, Compass, Cpu, FileCheck, FileText, Globe, GraduationCap, Handshake, HeartPulse, House, Landmark, ListChecks, Lock, Mail, Menu, MessageSquareWarning, Microscope, Mic, Minus, Palette, PenLine, Plane, Presentation, RotateCcw, Route, SearchX, ShieldCheck, Shirt, Target, Timer, UserCheck, Users, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { QUESTIONS, calculateScore, scoreBand, scoreBreakdown, type Answers, type Band, type Question } from "@/lib/gtv-scoring";
 
@@ -838,24 +838,58 @@ function FieldError({ id, children }: { id: string; children: ReactNode }) {
 }
 
 const BAND_COPY: Record<Band, { label: string; title: string; body: string }> = {
-  strong: { label: "Strong profile", title: "your profile looks strong", body: "You already show several signals endorsing bodies look for. Let us check your evidence and plan the strongest route." },
-  promising: { label: "Promising profile", title: "your profile looks promising", body: "A solid base. A few targeted additions could make a real difference. A strategy call shows you which." },
-  building: { label: "Building profile", title: "you are building your profile", body: "Your readiness guide is on its way by email and WhatsApp. It shows which evidence to build first." },
+  strong: { label: "Strong profile", title: "your profile looks strong", body: "You already show several signals endorsing bodies look for." },
+  promising: { label: "Promising profile", title: "you have a strong case in the making", body: "A few targeted additions could make a real difference." },
+  building: { label: "Good foundation", title: "you have more going for you than you might think", body: "A focused plan can lift this score." },
 };
+
+type Part = { id: string; label: string; points: number; max: number };
+const LEVER_COPY: Record<string, string> = {
+  evidence: "This is where most points are won, and evidence can be built.",
+  years: "Strong evidence can make up for fewer years. We show you how.",
+  role: "Leading projects counts even without a senior title.",
+  field: "Many roles fit a recognised field once they are framed well.",
+  timeline: "Planning early gives you time to build the strongest case.",
+};
+/** "SHAILENDRA" or "shailendra" becomes "Shailendra". Mixed case is left as typed. */
+function niceFirstName(name: string) {
+  const f = name.trim().split(/\s+/)[0] || "";
+  if (!f) return "";
+  return f === f.toUpperCase() || f === f.toLowerCase() ? f.charAt(0).toUpperCase() + f.slice(1).toLowerCase() : f;
+}
 
 function ScoreResult({ score, band, answers, reduced, name, onRetake }: { score: number; band: Band; answers: Answers; reduced: boolean; name: string; onRetake: () => void }) {
   const [armed, setArmed] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const id = requestAnimationFrame(() => setArmed(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
+    // The result replaces the form, so the score can end up off screen. Put the score
+    // just under the fixed header so the score and the booking button are both visible.
+    const card = rootRef.current;
+    // Desktop: the hero switches to a wide result layout (see .hero[data-result] in gtv.css).
+    const hero = card?.closest(".hero") as HTMLElement | null;
+    if (hero) hero.dataset.result = "1";
+    const book = card?.querySelector(".rs-book");
+    if (card && book) {
+      const top = card.getBoundingClientRect().top;
+      const bottom = book.getBoundingClientRect().bottom;
+      if (top < 72 || bottom > window.innerHeight - 12) {
+        window.scrollTo({ top: Math.max(0, top + window.scrollY - 92), behavior: reduced ? "auto" : "smooth" });
+      }
+    }
+    return () => {
+      cancelAnimationFrame(id);
+      if (hero) delete hero.dataset.result;
+    };
+  }, [reduced]);
   const shown = useCountUp(armed ? score : 0, 1500, !reduced);
-  const R = 50;
-  const C = 2 * Math.PI * R;
   const copy = BAND_COPY[band];
-  const qualified = score >= CONFIG.scoreThreshold;
-  const firstName = name.trim().split(/\s+/)[0] || "";
+  const firstName = niceFirstName(name);
   const title = firstName ? `${firstName}, ${copy.title}` : copy.title.charAt(0).toUpperCase() + copy.title.slice(1);
+
+  const parts: Part[] = scoreBreakdown(answers);
+  const lever = [...parts].filter((p) => p.max - p.points > 0).sort((a, b) => b.max - b.points - (a.max - a.points))[0];
+
   const bookingHref = (() => {
     try {
       const u = new URL(CONFIG.bookingUrl);
@@ -868,59 +902,63 @@ function ScoreResult({ score, band, answers, reduced, name, onRetake }: { score:
   })();
 
   return (
-    <div className={`result result--${band}`}>
-      <div className="result-top">
-        <div className="ring-wrap">
-          <svg viewBox="0 0 120 120" aria-hidden="true">
-            <circle className="ring-track" cx="60" cy="60" r={R} fill="none" strokeWidth="10" />
-            <circle className="ring-fill" cx="60" cy="60" r={R} fill="none" strokeWidth="10" strokeDasharray={C} strokeDashoffset={C * (1 - (armed ? score : 0) / 100)} />
-          </svg>
-          <div className="ring-num">
-            <strong aria-label={`${score} out of 100`}>{shown}</strong>
-            <span>out of 100</span>
-          </div>
-        </div>
-        <div>
-          <span className="band">{copy.label}</span>
-          <h3>{title}</h3>
-          <p className="result-copy">{copy.body}</p>
-        </div>
-      </div>
-      <ul className="breakdown" aria-label="Score breakdown">
-        {scoreBreakdown(answers).map((b, i) => (
-          <li className="bd-row" key={b.id}>
-            <span>{b.label}</span>
-            <span className="bd-bar">
-              <i style={{ ["--i" as string]: i, transform: `scaleX(${armed && b.max ? b.points / b.max : 0})` }} />
-            </span>
-            <b>
-              {b.points}/{b.max}
-            </b>
-          </li>
-        ))}
-      </ul>
-      <div className="result-actions">
-        {qualified ? (
-          <>
-            <a className="btn btn--gold btn--block" href={bookingHref} target="_blank" rel="noopener" onClick={() => track("gtv_call_booking_click", { score, location: "result" })}>
-              <CalendarCheck size={18} aria-hidden="true" /> Book your free strategy call
-            </a>
-            <a className="btn btn--outline btn--block" href={waLink(`Hi Migrizo, I scored ${score}/100 on the Global Talent assessment and would like to talk.`)} target="_blank" rel="noopener" onClick={() => track("gtv_whatsapp_click", { location: "result", score })}>
-              <WhatsAppIcon /> WhatsApp us
-            </a>
-          </>
-        ) : (
-          <>
-            <p className="note" style={{ justifyContent: "center" }}>
-              <Mail size={14} aria-hidden="true" /> Check your inbox and WhatsApp for the guide.
-            </p>
-            <button type="button" className="btn btn--outline btn--block" onClick={onRetake}>
-              <RotateCcw size={16} aria-hidden="true" /> Retake the assessment
-            </button>
-          </>
+    <div className={`result rp result--${band}`} data-static={reduced || undefined} ref={rootRef}>
+      <div className="rp-score rs-in">
+        <p className="rp-num">
+          <strong aria-label={`${score} out of 100`}>{shown}</strong>
+          <span>/100</span>
+        </p>
+        <span className="rp-bar" aria-hidden="true">
+          <i style={{ transform: `scaleX(${armed ? score / 100 : 0})` }} />
+        </span>
+        <h3>{title}</h3>
+        {lever && (
+          <p className="rp-sub">
+            Your biggest gap is {lever.label.toLowerCase()}. {LEVER_COPY[lever.id]}
+          </p>
         )}
       </div>
-      <p className="disclaimer-sm">Indicative only, not a legal assessment.</p>
+
+      <div className="rp-call rs-in" style={{ ["--n" as string]: 1 }}>
+        <div className="rp-person">
+          {CONFIG.founderPhoto ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={CONFIG.founderPhoto} alt="Shailendra Pathak" width={48} height={48} />
+          ) : null}
+          <span>
+            <strong>Shailendra Pathak</strong>
+            <span>Founder, Migrizo</span>
+          </span>
+        </div>
+        <p className="rp-note">I will go through your profile with you and show you what to build first. Free, 30 minutes.</p>
+        <a className="btn btn--gold btn--block rs-book" href={bookingHref} target="_blank" rel="noopener" onClick={() => track("gtv_call_booking_click", { score, band, location: "result" })}>
+          Book a free call <ArrowRight className="arrow" size={18} aria-hidden="true" />
+        </a>
+        <a className="rp-wa" href={waLink(`Hi Migrizo, I scored ${score}/100 on the Global Talent assessment and would like to talk.`)} target="_blank" rel="noopener" onClick={() => track("gtv_whatsapp_click", { location: "result", score })}>
+          <WhatsAppIcon /> Message us on WhatsApp
+        </a>
+      </div>
+
+      <details className="rs-details">
+        <summary>Score breakdown</summary>
+        <ul className="breakdown" aria-label="Score breakdown">
+          {parts.map((b, i) => (
+            <li className="bd-row" key={b.id}>
+              <span>{b.label}</span>
+              <span className="bd-bar">
+                <i style={{ ["--i" as string]: i, transform: `scaleX(${armed && b.max ? b.points / b.max : 0})` }} />
+              </span>
+              <b>
+                {b.points}/{b.max}
+              </b>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="rs-retake" onClick={onRetake}>
+          <RotateCcw size={14} aria-hidden="true" /> Retake the assessment
+        </button>
+      </details>
+      <p className="disclaimer-sm">Indicative only, not a legal assessment. No outcome is guaranteed.</p>
     </div>
   );
 }
